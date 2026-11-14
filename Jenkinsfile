@@ -15,6 +15,7 @@ pipeline {
   }
 
   environment {
+    CI = 'true'
   }
 
   stages {
