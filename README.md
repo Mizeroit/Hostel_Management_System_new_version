@@ -53,7 +53,6 @@ Hostel_Management_System/
 ├── .gitignore
 ├── docker-compose.yml
 ├── Jenkinsfile
-├── k8s/
 ├── DEVOPS-README.md
 └── README.md
 ```
@@ -72,7 +71,7 @@ Foreign keys preserve relationships. Student deletion cascades to their allocati
 
 The backend creates the configured administrator on first startup if the email does not exist. It hashes the password using bcrypt; changing `ADMIN_PASSWORD` later does not automatically reset an existing admin password.
 
-See [DEVOPS-README.md](./DEVOPS-README.md) for Jenkins CI/CD and Minikube/Kubernetes setup, deployment, verification, and troubleshooting.
+See [DEVOPS-README.md](./DEVOPS-README.md) for the Jenkins CI/CD workflow, build and push steps, and deployment verification guidance.
 
 ## Configuration
 
