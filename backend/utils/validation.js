@@ -28,8 +28,21 @@ function nonNegativeNumber(value, label) {
 
 function validDate(value, label) {
   if (value === undefined || value === null || value === '') return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) throw new HttpError(400, `${label} must be a valid date.`);
+
+  const rawValue = String(value).trim();
+  if (!rawValue) return null;
+
+  const dateStringMatch = /^\d{4}-\d{2}-\d{2}$/.test(rawValue);
+  const date = dateStringMatch ? new Date(`${rawValue}T00:00:00Z`) : new Date(rawValue);
+
+  if (Number.isNaN(date.getTime())) {
+    throw new HttpError(400, `${label} must be a valid date.`);
+  }
+
+  if (dateStringMatch && date.toISOString().slice(0, 10) !== rawValue) {
+    throw new HttpError(400, `${label} must be a valid date.`);
+  }
+
   return date.toISOString().slice(0, 10);
 }
 
