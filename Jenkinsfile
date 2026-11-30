@@ -7,6 +7,10 @@ pipeline {
     timestamps()
   }
 
+  triggers {
+    githubPush()
+  }
+
   parameters {
     string(
       name: 'DOCKERHUB_NAMESPACE',
