@@ -172,6 +172,7 @@ pipeline {
             export IMAGE_TAG="$IMAGE_TAG"
             export FRONTEND_PORT=8082
             export BACKEND_PORT=5000
+            export MYSQL_INIT_SQL_PATH=/var/lib/jenkins/hostel-management/init.sql
             export ADMIN_EMAIL=admin@hostel.local
             export CORS_ORIGIN='*'
 

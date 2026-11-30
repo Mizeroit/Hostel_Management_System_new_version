@@ -9,7 +9,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-local-development-root-password}
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./database/init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+      - ${MYSQL_INIT_SQL_PATH:-./database/init.sql}:/docker-entrypoint-initdb.d/001_init.sql:ro
     networks:
       - hostel-network
     healthcheck:
