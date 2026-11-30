@@ -260,3 +260,5 @@ Backend dependency/startup check with Docker is covered by `docker compose up --
 - [ ] Payment history with a Paid/Partial/Unpaid status.
 - [ ] `/api/health` response showing `status: ok` and `database: connected`.
 - [ ] Container restart followed by the same records still appearing.
+
+Jenkins automatic deployment test.
