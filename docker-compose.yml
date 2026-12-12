@@ -1,4 +1,9 @@
+
+
 services:
+  # ======================================
+  # MYSQL DATABASE
+  # ======================================
   mysql:
     image: mysql:8.0
     restart: unless-stopped
@@ -19,6 +24,9 @@ services:
       retries: 20
       start_period: 30s
 
+  # ======================================
+  # EXPRESS BACKEND
+  # ======================================
   backend:
     image: ${DOCKERHUB_USERNAME:-local}/hostel-backend:${IMAGE_TAG:-latest}
     build:
@@ -51,8 +59,11 @@ services:
       retries: 10
       start_period: 20s
 
+  # ======================================
+  # REACT FRONTEND
+  # ======================================
   frontend:
-    image: ${DOCKERHUB_USERNAME:-local}/hostel-frontend:${IMAGE_TAG:-latest}
+    image: ${DOCKERHUB_NAMESPACE:-mizeroit}/hostel-frontend:${IMAGE_TAG:-latest}
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -65,9 +76,83 @@ services:
     networks:
       - hostel-network
 
+  # ======================================
+  # PROMETHEUS MONITORING
+  # ======================================
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: hostel-prometheus
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    depends_on:
+      - backend
+      - cadvisor
+    networks:
+      - hostel-network
+
+  # ======================================
+  # GRAFANA DASHBOARDS
+  # ======================================
+  grafana:
+    image: grafana/grafana:12.2.0
+    container_name: hostel-grafana
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-ChangeThisGrafanaPassword123!}
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - hostel-network
+
+  # ======================================
+  # DOCKER CONTAINER MONITORING
+  # ======================================
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: hostel-cadvisor
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    networks:
+      - hostel-network
+
+# ======================================
+# DOCKER NETWORK
+# ======================================
 networks:
   hostel-network:
     driver: bridge
 
+# ======================================
+# PERSISTENT STORAGE
+# ======================================
 volumes:
+  # Reuse the existing MySQL volume. Do not create a new database volume.
   mysql_data:
+    external: true
+    name: hostel-management_mysql_data
+
+  # Persistent Prometheus metrics data
+  prometheus_data:
+    name: hostel-management_prometheus_data
+
+  # Persistent Grafana dashboards and settings
+  grafana_data:
+    name: hostel-management_grafana_data
