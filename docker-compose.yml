@@ -1,5 +1,6 @@
 
 
+
 services:
   # ======================================
   # MYSQL DATABASE
@@ -18,7 +19,9 @@ services:
     networks:
       - hostel-network
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      test:
+        - CMD-SHELL
+        - 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent'
       interval: 5s
       timeout: 5s
       retries: 20
@@ -28,7 +31,7 @@ services:
   # EXPRESS BACKEND
   # ======================================
   backend:
-    image: ${DOCKERHUB_USERNAME:-local}/hostel-backend:${IMAGE_TAG:-latest}
+    image: ${DOCKERHUB_NAMESPACE:-mizeroit}/hostel-backend:${IMAGE_TAG:-latest}
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -53,7 +56,11 @@ services:
     networks:
       - hostel-network
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5000/api/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:5000/api/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
       interval: 10s
       timeout: 5s
       retries: 10
@@ -86,7 +93,7 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${PROMETHEUS_CONFIG_PATH:-./monitoring/prometheus.yml}:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -124,6 +131,8 @@ services:
     container_name: hostel-cadvisor
     restart: unless-stopped
     privileged: true
+    devices:
+      - /dev/kmsg
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -138,21 +147,22 @@ services:
 # ======================================
 networks:
   hostel-network:
+    name: hostel-management_hostel-network
     driver: bridge
 
 # ======================================
 # PERSISTENT STORAGE
 # ======================================
 volumes:
-  # Reuse the existing MySQL volume. Do not create a new database volume.
+  # Reuse the original MySQL database volume.
   mysql_data:
     external: true
     name: hostel-management_mysql_data
 
-  # Persistent Prometheus metrics data
+  # Persistent Prometheus metrics data.
   prometheus_data:
     name: hostel-management_prometheus_data
 
-  # Persistent Grafana dashboards and settings
+  # Persistent Grafana dashboards and settings.
   grafana_data:
     name: hostel-management_grafana_data
