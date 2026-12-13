@@ -1,5 +1,4 @@
 
-
 pipeline {
     agent any
 
@@ -307,7 +306,8 @@ pipeline {
                             frontend \
                             prometheus \
                             grafana \
-                            cadvisor
+                            cadvisor \
+                            node-exporter
 
                         # ======================================
                         # REMOVE OLD MONITORING CONTAINERS
@@ -318,7 +318,8 @@ pipeline {
                         for container in \
                             hostel-prometheus \
                             hostel-grafana \
-                            hostel-cadvisor
+                            hostel-cadvisor \
+                            hostel-node-exporter
                         do
                             if docker container inspect "$container" >/dev/null 2>&1; then
                                 echo "Removing old monitoring container: $container"
@@ -439,6 +440,71 @@ pipeline {
                         fi
 
                         # ======================================
+                        # CHECK NODE EXPORTER CONTAINER
+                        # ======================================
+
+                        echo "Checking Node Exporter..."
+
+                        node_exporter_ready=false
+
+                        for attempt in $(seq 1 12); do
+                            if [ "$(docker inspect \
+                                --format='{{.State.Running}}' \
+                                hostel-node-exporter 2>/dev/null || true)" = "true" ]; then
+
+                                node_exporter_ready=true
+                                break
+                            fi
+
+                            echo "Node Exporter not ready: attempt $attempt/12"
+                            sleep 5
+                        done
+
+                        if [ "$node_exporter_ready" != true ]; then
+                            echo "ERROR: Node Exporter container is not running."
+
+                            docker compose logs --tail=100 node-exporter
+
+                            exit 1
+                        fi
+
+                        echo "Node Exporter container is running."
+
+                        # ======================================
+                        # CHECK NODE EXPORTER PROMETHEUS TARGET
+                        # ======================================
+
+                        echo "Checking Node Exporter Prometheus target..."
+
+                        node_target_ready=false
+
+                        for attempt in $(seq 1 12); do
+                            if curl --fail --silent --get \
+                                --data-urlencode 'query=up{job="node-exporter"}' \
+                                http://127.0.0.1:9090/api/v1/query |
+                                grep -q '"1"'; then
+
+                                node_target_ready=true
+                                break
+                            fi
+
+                            echo "Node Exporter target not ready: attempt $attempt/12"
+                            sleep 5
+                        done
+
+                        if [ "$node_target_ready" != true ]; then
+                            echo "ERROR: Prometheus is not scraping Node Exporter successfully."
+
+                            echo "Check http://localhost:9090/targets"
+
+                            docker compose logs --tail=100 node-exporter prometheus
+
+                            exit 1
+                        fi
+
+                        echo "Node Exporter is running and Prometheus is scraping it."
+
+                        # ======================================
                         # CHECK GRAFANA
                         # ======================================
 
@@ -476,11 +542,12 @@ pipeline {
 
                         docker compose ps
 
-                        echo "Frontend:   http://localhost:8082"
-                        echo "Backend:    http://localhost:5000/api/health"
-                        echo "Metrics:    http://localhost:5000/metrics"
-                        echo "Prometheus: http://localhost:9090"
-                        echo "Grafana:    http://localhost:3000"
+                        echo "Frontend:      http://localhost:8082"
+                        echo "Backend:       http://localhost:5000/api/health"
+                        echo "Metrics:       http://localhost:5000/metrics"
+                        echo "Prometheus:    http://localhost:9090"
+                        echo "Grafana:       http://localhost:3000"
+                        echo "Node Exporter: Internal port 9100"
 
                         echo "======================================"
                     '''

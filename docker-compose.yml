@@ -101,6 +101,7 @@ services:
     depends_on:
       - backend
       - cadvisor
+      - node-exporter
     networks:
       - hostel-network
 
@@ -139,6 +140,23 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
       - /dev/disk:/dev/disk:ro
+    networks:
+      - hostel-network
+
+  # ======================================
+  # NODE EXPORTER - HOST MONITORING
+  # ======================================
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: hostel-node-exporter
+    restart: unless-stopped
+    pid: host
+    command:
+      - '--path.rootfs=/host'
+    volumes:
+      - '/:/host:ro,rslave'
+    expose:
+      - "9100"
     networks:
       - hostel-network
 
