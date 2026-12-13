@@ -1,12 +1,29 @@
+
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+
+# Kubernetes configuration
 kubeconfig
 *.kubeconfig
+
+# Dependencies
 node_modules/
 **/node_modules/
+
+# Build output
 frontend/dist/
 backend/coverage/
+
+# SSL/TLS certificates and private keys
+ssl/
+*.key
+*.pem
+
+# Logs
 npm-debug.log*
+
+# Operating system files
 .DS_Store
 Thumbs.db

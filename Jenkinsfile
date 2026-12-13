@@ -49,6 +49,7 @@ pipeline {
                         frontend/package.json \
                         frontend/package-lock.json \
                         frontend/Dockerfile \
+                        frontend/nginx.conf \
                         backend/package.json \
                         backend/package-lock.json \
                         backend/Dockerfile \
@@ -240,11 +241,17 @@ pipeline {
 
                         export DOCKERHUB_NAMESPACE="$DOCKERHUB_NAMESPACE"
                         export IMAGE_TAG="$IMAGE_TAG"
+
                         export FRONTEND_PORT=8082
+                        export FRONTEND_HTTPS_PORT=8443
                         export BACKEND_PORT=5000
 
-                        export MYSQL_INIT_SQL_PATH=/var/lib/jenkins/hostel-management/init.sql
+                        # SSL CERTIFICATE LOCATIONS
+                        export SSL_CERT_PATH=/var/lib/jenkins/hostel-management/ssl/hostel.crt
+                        export SSL_KEY_PATH=/var/lib/jenkins/hostel-management/ssl/hostel.key
 
+                        # PERSISTENT CONFIGURATION LOCATIONS
+                        export MYSQL_INIT_SQL_PATH=/var/lib/jenkins/hostel-management/init.sql
                         export PROMETHEUS_CONFIG_PATH=/var/lib/jenkins/hostel-management/prometheus.yml
 
                         export ADMIN_EMAIL=admin@hostel.local
@@ -259,6 +266,25 @@ pipeline {
                         echo "Checking Docker Compose..."
 
                         docker compose version
+
+                        # ======================================
+                        # CHECK SSL CERTIFICATE AND PRIVATE KEY
+                        # ======================================
+
+                        echo "Checking SSL certificate and private key..."
+
+                        for ssl_file in "$SSL_CERT_PATH" "$SSL_KEY_PATH"
+                        do
+                            if [ ! -f "$ssl_file" ] || [ ! -r "$ssl_file" ]; then
+                                echo "ERROR: SSL file missing or unreadable: $ssl_file"
+                                exit 1
+                            fi
+                        done
+
+                        openssl x509 -in "$SSL_CERT_PATH" -noout
+                        openssl pkey -in "$SSL_KEY_PATH" -noout
+
+                        echo "SSL certificate and private key are accessible."
 
                         # ======================================
                         # SAVE PROMETHEUS CONFIGURATION
@@ -364,6 +390,8 @@ pipeline {
                             exit 1
                         fi
 
+                        echo "Backend is healthy."
+
                         # ======================================
                         # CHECK BACKEND PROMETHEUS METRICS
                         # ======================================
@@ -383,33 +411,58 @@ pipeline {
                         echo "Backend metrics endpoint is working."
 
                         # ======================================
-                        # CHECK FRONTEND
+                        # CHECK FRONTEND HTTPS
                         # ======================================
 
-                        echo "Checking frontend..."
+                        echo "Checking frontend HTTPS..."
 
                         frontend_ready=false
 
                         for attempt in $(seq 1 12); do
-                            if curl --fail --silent \
-                                http://127.0.0.1:8082/ >/dev/null; then
+                            if curl --insecure --fail --silent \
+                                https://127.0.0.1:8443/ >/dev/null; then
 
                                 frontend_ready=true
                                 break
                             fi
 
-                            echo "Frontend not ready: attempt $attempt/12"
+                            echo "Frontend HTTPS not ready: attempt $attempt/12"
                             sleep 5
                         done
 
                         if [ "$frontend_ready" != true ]; then
-                            echo "ERROR: Frontend health check failed."
+                            echo "ERROR: Frontend HTTPS health check failed."
 
                             docker compose ps
                             docker compose logs --tail=100 frontend
 
                             exit 1
                         fi
+
+                        echo "Frontend HTTPS is working."
+
+                        # ======================================
+                        # CHECK HTTP TO HTTPS REDIRECT
+                        # ======================================
+
+                        echo "Checking HTTP to HTTPS redirect..."
+
+                        redirect_result=$(curl --silent --show-error \
+                            --output /dev/null \
+                            --write-out '%{http_code} %{redirect_url}' \
+                            http://127.0.0.1:8082/)
+
+                        case "$redirect_result" in
+                            "301 https://localhost:8443/"*)
+                                echo "HTTP correctly redirects to HTTPS."
+                                ;;
+                            *)
+                                echo "ERROR: HTTP to HTTPS redirect failed."
+                                echo "Received: $redirect_result"
+                                docker compose logs --tail=100 frontend
+                                exit 1
+                                ;;
+                        esac
 
                         # ======================================
                         # CHECK PROMETHEUS
@@ -438,6 +491,8 @@ pipeline {
 
                             exit 1
                         fi
+
+                        echo "Prometheus is healthy."
 
                         # ======================================
                         # CHECK NODE EXPORTER CONTAINER
@@ -532,6 +587,8 @@ pipeline {
                             exit 1
                         fi
 
+                        echo "Grafana is healthy."
+
                         # ======================================
                         # DEPLOYMENT SUMMARY
                         # ======================================
@@ -542,7 +599,8 @@ pipeline {
 
                         docker compose ps
 
-                        echo "Frontend:      http://localhost:8082"
+                        echo "Frontend HTTPS: https://localhost:8443"
+                        echo "Frontend HTTP:  http://localhost:8082 (redirects to HTTPS)"
                         echo "Backend:       http://localhost:5000/api/health"
                         echo "Metrics:       http://localhost:5000/metrics"
                         echo "Prometheus:    http://localhost:9090"
@@ -563,7 +621,7 @@ pipeline {
     post {
 
         success {
-            echo 'Build, tests, image publishing, application deployment and monitoring checks completed successfully.'
+            echo 'Build, tests, image publishing, SSL deployment and monitoring checks completed successfully.'
         }
 
         failure {

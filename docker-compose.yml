@@ -1,6 +1,4 @@
 
-
-
 services:
   # ======================================
   # MYSQL DATABASE
@@ -67,7 +65,7 @@ services:
       start_period: 20s
 
   # ======================================
-  # REACT FRONTEND
+  # REACT FRONTEND WITH SSL/TLS
   # ======================================
   frontend:
     image: ${DOCKERHUB_NAMESPACE:-mizeroit}/hostel-frontend:${IMAGE_TAG:-latest}
@@ -76,7 +74,19 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
+      # HTTP - Redirects to HTTPS
       - "${FRONTEND_PORT:-8082}:80"
+
+      # HTTPS - Secure application access
+      - "${FRONTEND_HTTPS_PORT:-8443}:443"
+
+    volumes:
+      # SSL certificate
+      - ${SSL_CERT_PATH:-./ssl/hostel.crt}:/etc/nginx/ssl/hostel.crt:ro
+
+      # SSL private key
+      - ${SSL_KEY_PATH:-./ssl/hostel.key}:/etc/nginx/ssl/hostel.key:ro
+
     depends_on:
       backend:
         condition: service_healthy
