@@ -154,7 +154,7 @@ services:
     command:
       - '--path.rootfs=/host'
     volumes:
-      - '/:/host:ro,rslave'
+      - '/:/host:ro'
     expose:
       - "9100"
     networks:
